@@ -34,14 +34,31 @@ export const placeBid = mutation({
     // Check if there's a buyNowPrice and if bid meets it
     const isBuyNow = auction.buyNowPrice && args.amount >= auction.buyNowPrice;
 
-    // Mark all previous bids as not winning
-    const previousBids = await ctx.db
+    // Mark the previous winning bid as not winning
+    const lastWinningBid = await ctx.db
       .query("bids")
-      .withIndex("by_auction", (q) => q.eq("auctionId", args.auctionId))
-      .collect();
+      .withIndex("by_auction_amount", (q) => q.eq("auctionId", args.auctionId))
+      .order("desc")
+      .first();
 
-    for (const bid of previousBids) {
-      await ctx.db.patch(bid._id, { isWinning: false });
+    if (lastWinningBid) {
+      //send notification to previous winning bidder that they have been outbid
+      if(lastWinningBid.bidderId !== args.bidderId){
+
+        await ctx.db.insert("notifications", {
+          userId: lastWinningBid.bidderId,
+          type: "outbid",
+          message: `You have been outbid on auction ${args.auctionId}`,
+          title: `Outbid on ${auction.title}`,
+          auctionTitle: auction.title,
+          outbidAmount: lastWinningBid.amount,
+          newBidAmount: args.amount,
+          auctionId: args.auctionId,
+          read: false,
+          createdAt: Date.now(),
+        });
+      }
+      await ctx.db.patch(lastWinningBid._id, { isWinning: false });
     }
 
     // Create new bid
@@ -178,5 +195,41 @@ export const getUserBidOnAuction = query({
       .sort((a, b) => b.amount - a.amount);
 
     return auctionBids[0] || null;
+  },
+});
+
+// Get all user bids with auction details
+export const getUserBids = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const bids = await ctx.db
+      .query("bids")
+      .withIndex("by_bidder", (q) => q.eq("bidderId", args.userId))
+      .collect();
+
+    // Get unique auctions
+    const auctionIds = [...new Set(bids.map((bid) => bid.auctionId))];
+
+    // Get auction details for each
+    const bidsWithAuctions = await Promise.all(
+      auctionIds.map(async (auctionId) => {
+        const auction = await ctx.db.get(auctionId);
+        if (!auction) return null;
+
+        // Get user's highest bid on this auction
+        const userBids = bids
+          .filter((bid) => bid.auctionId === auctionId)
+          .sort((a, b) => b.amount - a.amount);
+
+        const maxBid = userBids[0];
+
+        return {
+          ...maxBid,
+          auction,
+        };
+      })
+    );
+
+    return bidsWithAuctions.filter((item) => item !== null);
   },
 });

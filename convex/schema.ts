@@ -2,6 +2,20 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  notifications: defineTable({
+   userId: v.id("users"),
+   type: v.string(), // "outbid" initially, allows future expansion
+   title: v.string(),
+   message: v.string(),
+   auctionId: v.id("auctions"),
+   auctionTitle: v.string(), // Denormalized for display without extra query
+   outbidAmount: v.number(), // User's previous bid
+   newBidAmount: v.number(), // New winning bid
+   read: v.boolean(),
+   createdAt: v.number(),
+ })
+   .index("by_user", ["userId", "createdAt"])
+   .index("by_user_read", ["userId", "read", "createdAt"]),
   // Users table - synced with BetterAuth
   users: defineTable({
     email: v.string(),
@@ -101,3 +115,4 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_user", ["userId"]),
 });
+

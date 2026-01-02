@@ -13,6 +13,7 @@ import type * as auctions from "../auctions.js";
 import type * as auth from "../auth.js";
 import type * as bids from "../bids.js";
 import type * as crons from "../crons.js";
+import type * as notifications from "../notifications.js";
 import type * as users from "../users.js";
 import type * as watchlist from "../watchlist.js";
 
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   bids: typeof bids;
   crons: typeof crons;
+  notifications: typeof notifications;
   users: typeof users;
   watchlist: typeof watchlist;
 }>;
