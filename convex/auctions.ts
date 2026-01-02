@@ -86,16 +86,16 @@ export const getAuctions = query({
     let auctionsQuery = ctx.db.query("auctions");
 
     if (args.category) {
-      auctionsQuery = auctionsQuery
-        .withIndex("by_category", (q) => q.eq("category", args.category));
-    }
-
-    if (args.status) {
-      auctionsQuery = auctionsQuery
-        .withIndex("by_status", (q) => q.eq("status", args.status as any));
+      auctionsQuery = auctionsQuery.withIndex("by_category", (q) =>
+        q.eq("category", args.category)
+      );
     }
 
     let auctions = await auctionsQuery.collect();
+
+    if (args.status) {
+      auctions = auctions.filter((a) => a.status === args.status);
+    }
 
     // Sort by end time (soonest first) for live auctions
     auctions.sort((a, b) => a.endTime - b.endTime);
